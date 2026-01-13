@@ -26,7 +26,7 @@ dependencies:
 
   # Audio
   audioplayers: ^5.2.1
-  file_picker: ^6.1.1
+  file_picker: ^8.0.0
 
   # Location & Maps
   geolocator: ^10.1.0
