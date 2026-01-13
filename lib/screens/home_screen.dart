@@ -46,9 +46,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: const AppDrawer(),
+      // -------------------------------------------------------------
+      // JANGAN gunakan floatingActionButton: RadialFAB(...) disini!
+      // Karena akan membatasi ukuran RadialFAB.
+      // -------------------------------------------------------------
+
       body: Stack(
         children: [
           const AnimatedBackground(),
+
+          // Konten Utama (Header, Filter, Grid)
           SafeArea(
             child: Column(
               children: [
@@ -58,14 +65,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ],
             ),
           ),
+
+          // RadialFAB ditempatkan di paling atas Stack utama (Body)
+          // Ini memungkinkannya mengisi layar penuh untuk overlay
+          // dan menempatkan tombol di pojok kanan bawah dengan aman.
+          RadialFAB(
+            onAddPhoto: () => _navigateToAdd(context),
+            onAddFromMap: () => _navigateToMapSelection(context),
+          ),
         ],
-      ),
-      floatingActionButton: RadialFAB(
-        onAddPhoto: () => _navigateToAdd(context),
-        onAddFromMap: () => _navigateToMapSelection(context),
       ),
     );
   }
+
+  // --- Widget helper lainnya tetap sama seperti sebelumnya ---
 
   Widget _buildHeader() {
     return FadeTransition(

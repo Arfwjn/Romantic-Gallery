@@ -21,11 +21,14 @@ class _RadialFABState extends State<RadialFAB>
   late AnimationController _controller;
   bool _isExpanded = false;
 
+  // Jarak vertikal antar tombol
+  static const double _verticalSpacing = 70.0;
+
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 250),
       vsync: this,
     );
   }
@@ -49,131 +52,167 @@ class _RadialFABState extends State<RadialFAB>
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil padding bawah (misal untuk iPhone X atau gesture bar Android)
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+
+    // Gunakan StackFit.expand agar widget ini mengisi seluruh layar
     return Stack(
-      alignment: Alignment.bottomRight,
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
       children: [
-        if (_isExpanded) _buildOverlay(),
-        _buildActionButton(
-          icon: Icons.map_outlined,
-          label: 'Add from Map',
-          angle: math.pi * 0.75,
-          onTap: () {
-            _toggle();
-            widget.onAddFromMap();
-          },
+        // 1. OVERLAY (Hanya muncul saat menu terbuka)
+        // Berfungsi menutup menu jika user menekan di area kosong
+        if (_isExpanded)
+          GestureDetector(
+            onTap: _toggle,
+            behavior:
+                HitTestBehavior.opaque, // Menangkap semua sentuhan di layar
+            child: Container(
+              color:
+                  Colors.transparent, // Transparan penuh, tidak ada kotak hitam
+            ),
+          ),
+
+        // 2. TOMBOL GROUP (Menggunakan Align agar posisi absolut di kanan bawah)
+        Align(
+          alignment: Alignment.bottomRight,
+          child: Padding(
+            padding: EdgeInsets.only(
+                right: 16,
+                bottom: 16 + bottomPadding // Menghindari tertutup gesture bar
+                ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end, // Rata kanan
+              children: [
+                // MENU ITEMS (Disembunyikan jika tidak expanded)
+                // Menggunakan Column biasa agar tumpukan lurus ke atas
+                if (_isExpanded || _controller.isAnimating) _buildMenuButtons(),
+
+                const SizedBox(
+                    height: 12), // Jarak kecil antara menu dan tombol utama
+
+                // TOMBOL UTAMA (Selalu muncul)
+                _buildMainFAB(),
+              ],
+            ),
+          ),
         ),
-        _buildActionButton(
-          icon: Icons.photo_camera_outlined,
-          label: 'Add Photo',
-          angle: math.pi * 0.5,
-          onTap: () {
-            _toggle();
-            widget.onAddPhoto();
-          },
-        ),
-        _buildMainFAB(),
       ],
     );
   }
 
-  Widget _buildOverlay() {
-    return Positioned.fill(
-      child: GestureDetector(
-        onTap: _toggle,
-        child: AnimatedOpacity(
-          opacity: _isExpanded ? 0.7 : 0.0,
-          duration: const Duration(milliseconds: 300),
-          child: Container(
-            color: Colors.black,
+  Widget _buildMenuButtons() {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Opacity(
+          opacity: _controller.value,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _buildVerticalActionButton(
+                icon: Icons.map_outlined,
+                label: 'Add from Map',
+                onTap: () {
+                  _toggle();
+                  widget.onAddFromMap();
+                },
+              ),
+              const SizedBox(height: 16),
+              _buildVerticalActionButton(
+                icon: Icons.photo_camera_outlined,
+                label: 'Add Photo',
+                onTap: () {
+                  _toggle();
+                  widget.onAddPhoto();
+                },
+              ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildMainFAB() {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Transform.rotate(
-          angle: _controller.value * math.pi / 4,
-          child: FloatingActionButton(
-            heroTag: 'main_fab',
-            onPressed: _toggle,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                _isExpanded ? Icons.close : Icons.add,
-                key: ValueKey(_isExpanded),
-              ),
+    return FloatingActionButton(
+      heroTag: 'main_fab',
+      onPressed: _toggle,
+      backgroundColor: AppTheme.peachPrimary,
+      elevation: 4,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Transform.rotate(
+            angle: _controller.value * math.pi / 2, // Putar 90 derajat
+            child: Icon(
+              _isExpanded ? Icons.close : Icons.add,
+              size: 28,
+              color: Colors.white,
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildActionButton({
+  Widget _buildVerticalActionButton({
     required IconData icon,
     required String label,
-    required double angle,
     required VoidCallback onTap,
   }) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final distance = _controller.value * 80;
-        final dx = math.cos(angle) * distance;
-        final dy = math.sin(angle) * distance;
+    // Transformasi slide dari bawah ke atas saat muncul
+    final dy = (1.0 - _controller.value) * 20.0;
 
-        return Transform.translate(
-          offset: Offset(dx, dy),
-          child: Transform.scale(
-            scale: _controller.value,
-            child: Opacity(
-              opacity: _controller.value,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.blushPink.withOpacity(0.3),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      label,
-                      style: const TextStyle(
-                        color: AppTheme.deepRose,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FloatingActionButton(
-                    heroTag: label,
-                    mini: true,
-                    backgroundColor: AppTheme.peachPrimary,
-                    onPressed: onTap,
-                    child: Icon(icon, color: Colors.white),
+    return Transform.translate(
+      offset: Offset(0, dy),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          // Label
+          Material(
+            color: Colors.transparent,
+            child: Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppTheme.deepRose,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
             ),
           ),
-        );
-      },
+          // Mini FAB
+          FloatingActionButton(
+            heroTag: label,
+            mini: true,
+            backgroundColor: Colors.white,
+            elevation: 4,
+            onPressed: onTap,
+            child: Icon(icon, color: AppTheme.peachPrimary, size: 22),
+          ),
+        ],
+      ),
     );
   }
 }
